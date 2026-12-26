@@ -1,0 +1,48 @@
+// Fills a template of a company: puts names and numbers for its marks, one slide for each customer, and
+// says which slides hold a word. The marks are {customer} and {amount} on the first slide.
+import std.fs.write_bytes;
+import std.io.stdio.println;
+import std.slice.join;
+import std.string.number;
+import pptx;
+
+// Stands for the file of the company.
+def template_file(): result vector u8, presentation_error {
+    let template: mutable presentation = new_presentation()?;
+    let number: int = template.add_slide_of_kind(layout_kind.title_and_content())?;
+    template.slide_mut(number).set_title(&"Offer for {customer}")?;
+    match template.slide(number).placeholder_at(1) with
+    | some(place) -> { template.slide_mut(number).set_shape_text(place, &"The yearly price is {amount} riyals.")?; }
+    | none -> { };
+    return write_presentation(&template);
+}
+
+def fill_template(file: &vector u8, customers: &vector(string, string)): result presentation, presentation_error {
+    let offers: mutable presentation = read_presentation(file)?;
+    for (customer, amount) in clone(customers) {
+        // The marks stay on the first slide until its copies are filled.
+        let number: int = offers.duplicate_slide(0)?;
+        offers.slide_mut(number).replace_text(&"{customer}", &customer);
+        offers.slide_mut(number).replace_text(&"{amount}", &amount);
+        offers.move_slide(number, offers.slide_count() - 1)?;
+    }
+    offers.remove_slide(0)?;
+    return ok(offers);
+}
+
+def make_offers(): result vector u8, presentation_error {
+    let file: vector u8 = template_file()?;
+    let offers: presentation = fill_template(&file, &[("Badr & Sons", "12,000"), ("Muna", "8,500")])?;
+    for number in offers.find(&"Muna") { println(&join(&["Muna is on slide ", int_to_text(number + 1)], &"")); }
+    return write_presentation(&offers);
+}
+
+def main(): int {
+    match make_offers() with
+    | ok(file) -> {
+        match write_bytes("offers.pptx", &file) with
+        | ok(_) -> { println("offers.pptx is written"); return 0; }
+        | err(_) -> { println("offers.pptx cannot be written"); return 1; };
+    }
+    | err(error) -> { println(&error.message()); return 1; };
+}

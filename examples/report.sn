@@ -1,0 +1,76 @@
+// Makes the quarterly report of a company: a title, a list, a table, a chart that can be edited and notes.
+import std.fs.write_bytes;
+import std.io.stdio.println;
+import std.slice.join;
+import std.string.number;
+import pptx;
+
+def add_title(report: &mutable presentation): result bool, presentation_error {
+    let number: int = report.add_slide_of_kind(layout_kind.title_slide())?;
+    report.slide_mut(number).set_title(&"Quarterly Report")?;
+    match report.slide(number).placeholder(placeholder_kind.subtitle()) with
+    | some(place) -> { report.slide_mut(number).set_shape_text(place, &"Second quarter of 2026")?; }
+    | none -> { };
+    report.slide_mut(number).set_transition(&new_transition(transition_effect.fade()))?;
+    return ok(true);
+}
+
+def add_points(report: &mutable presentation): result bool, presentation_error {
+    let number: int = report.add_slide_of_kind(layout_kind.title_and_content())?;
+    report.slide_mut(number).set_title(&"What was done")?;
+    match report.slide(number).placeholder_at(1) with
+    | some(place) -> { report.slide_mut(number).set_shape_text(place, &"Two new branches\nSales up by a fifth\nA shop on the web")?; }
+    | none -> { };
+    report.set_notes(number, &"Thank the team of the branches by name.")?;
+    return ok(true);
+}
+
+def add_table_of_branches(report: &mutable presentation): result bool, presentation_error {
+    let number: int = report.add_slide_of_kind(layout_kind.title_and_content())?;
+    report.slide_mut(number).set_title(&"Sales by branch")?;
+    let table: table = new_text_table(&[["Branch", "April", "May", "June"], ["North", "120", "135", "150"], ["South", "90", "95", "118"]], inches(10.0), report.right_to_left());
+    match report.slide(number).placeholder_at(1) with
+    | some(place) -> { report.insert_table(number, place, &table)?; }
+    | none -> { };
+    return ok(true);
+}
+
+def add_sales_chart(report: &mutable presentation): result bool, presentation_error {
+    let number: int = report.add_slide_of_kind(layout_kind.title_and_content())?;
+    report.slide_mut(number).set_title(&"Sales by month")?;
+    let chart: mutable chart = new_chart(
+        chart_kind.column(chart_grouping.clustered()), ["April", "May", "June"],
+        [new_series(&"North", &[120.0, 135.0, 150.0]), new_series(&"South", &[90.0, 95.0, 118.0])]
+    );
+    chart.set_legend(some(legend_position.bottom()));
+    chart.set_right_to_left(report.right_to_left());
+    let kept: stored_chart = report.store_chart(&chart)?;
+    match report.slide(number).placeholder_at(1) with
+    | some(place) -> { report.insert_chart(number, place, &kept, &"Sales of the two branches from April to June")?; }
+    | none -> { };
+    return ok(true);
+}
+
+def make_report(): result vector u8, presentation_error {
+    let report: mutable presentation = new_presentation()?;
+    add_title(&mutable report)?;
+    add_points(&mutable report)?;
+    add_table_of_branches(&mutable report)?;
+    add_sales_chart(&mutable report)?;
+    report.add_section(&"Figures", 2)?;
+    for number in 1..report.slide_count() {
+        report.show_footer(number, &"For the board")?;
+        report.show_slide_number(number)?;
+    }
+    return write_presentation(&report);
+}
+
+def main(): int {
+    match make_report() with
+    | ok(file) -> {
+        match write_bytes("report.pptx", &file) with
+        | ok(_) -> { println(&join(&["report.pptx: ", int_to_text(length(file)), " bytes"], &"")); return 0; }
+        | err(_) -> { println("report.pptx cannot be written"); return 1; };
+    }
+    | err(error) -> { println(&error.message()); return 1; };
+}
