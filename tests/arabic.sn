@@ -1,0 +1,185 @@
+// Presentations in Arabic, and Arabic in presentations of other languages.
+import pptx;
+import open_packaging;
+import std.panicking;
+import std.str;
+import std.string.from_bytes;
+
+def arabic(): presentation {
+    match new_arabic_presentation() with
+    | ok(made) -> { return made; }
+    | err(_) -> { assert(false); return arabic(); };
+}
+
+def with_slide(source: presentation, kind: layout_kind): presentation {
+    let target: mutable presentation = source;
+    match target.add_slide_of_kind(kind) with | ok(_) -> { } | err(_) -> { assert(false); };
+    return target;
+}
+
+def again(source: &presentation): presentation {
+    match write_presentation(source) with
+    | ok(file) -> { match read_presentation(&file) with | ok(read) -> { return read; } | err(_) -> { assert(false); return again(source); }; }
+    | err(_) -> { assert(false); return again(source); };
+}
+
+def xml_of(source: &presentation, name: &str): string {
+    match write_presentation(source) with
+    | ok(file) -> {
+        match read_opc_package(&file) with
+        | ok(package) -> { return match package.position(name) with | some(place) -> from_bytes(package.part(place).data()) | none -> ""; }
+        | err(_) -> { assert(false); return ""; };
+    }
+    | err(_) -> { assert(false); return ""; };
+}
+
+def is_done(outcome: result bool, presentation_error): bool { return match outcome with | ok(_) -> true | err(_) -> false; }
+def made_shape(outcome: result shape, presentation_error): shape {
+    match outcome with | ok(shape) -> { return shape; } | err(_) -> { assert(false); return { عقدة: 0 }; };
+}
+
+@@test
+def whole_presentation_goes_from_the_right(): unit {
+    let made: presentation = again(&arabic());
+    assert(made.right_to_left());
+    assert(made.layout_named(&"عنوان ومحتوى") == some(1));
+    assert(contains(&xml_of(&made, &"/ppt/presentation.xml"), &"rtl=\"1\""));
+    let master: string = xml_of(&made, &"/ppt/slideMasters/slideMaster1.xml");
+    assert(contains(&master, &"rtl=\"1\"") && !contains(&master, &"rtl=\"0\""));
+    match made.theme_fonts() with | ok(fonts) -> { assert(*fonts.complex_texts() == "Arial"); } | err(_) -> { assert(false); };
+}
+
+@@test
+def first_content_stands_on_the_right(): unit {
+    let made: presentation = with_slide(arabic(), layout_kind.two_contents());
+    let first: int = match made.slide(0).placeholder_at(1) with | some(place) -> left_of(&made, place) | none -> -1;
+    let second: int = match made.slide(0).placeholder_at(2) with | some(place) -> left_of(&made, place) | none -> -1;
+    assert(second >= 0 && first > second);
+}
+
+def left_of(source: &presentation, place: shape): int { return match source.frame_of(0, place) with | some(frame) -> frame.x() | none -> -1; }
+
+@@test
+def paragraph_follows_the_direction_of_its_text(): unit {
+    assert(starts_from_right(&"تقرير 2026"));
+    assert(starts_from_right(&"(1) مقدمة"));
+    assert(!starts_from_right(&"Report تقرير"));
+    let arabic_one: paragraph = new_directed_paragraph(&"تقرير SultanC السنوي");
+    assert(arabic_one.style().right_to_left() == some(true));
+    let latin_one: paragraph = new_directed_paragraph(&"SultanC تقرير");
+    assert(latin_one.style().right_to_left() == some(false));
+    let made: mutable presentation = with_slide(arabic(), layout_kind.blank());
+    let shape: shape = made_shape(made.slide_mut(0).add_text_box(new_shape_frame(0, 0, 3000000, 600000)));
+    assert(is_done(made.slide_mut(0).set_paragraphs(shape, &[arabic_one, latin_one])));
+    let xml: string = xml_of(&made, &"/ppt/slides/slide1.xml");
+    assert(contains(&xml, &"rtl=\"1\"") && contains(&xml, &"rtl=\"0\""));
+    assert(contains(&xml, &"lang=\"ar-SA\"") && contains(&xml, &"lang=\"en-US\""));
+    // The words stay in the order in which they are read.
+    assert(contains(&xml, &"تقرير SultanC السنوي"));
+}
+
+@@test
+def complex_font_and_kashida_are_kept(): unit {
+    let made: mutable presentation = with_slide(arabic(), layout_kind.blank());
+    let shape: shape = made_shape(made.slide_mut(0).add_text_box(new_shape_frame(0, 0, 3000000, 600000)));
+    let paragraph: mutable paragraph = new_directed_paragraph(&"بسم الله");
+    let look: mutable paragraph_style = clone(paragraph.style());
+    look.set_alignment(alignment.low_kashida());
+    paragraph.set_style(look);
+    assert(is_done(made.slide_mut(0).set_paragraphs(shape, &[paragraph])));
+    let style: mutable run_style = new_run_style();
+    style.set_complex_font(&"Amiri");
+    assert(is_done(made.slide_mut(0).apply_run_style(shape, &style)));
+    let xml: string = xml_of(&made, &"/ppt/slides/slide1.xml");
+    assert(contains(&xml, &"<a:cs typeface=\"Amiri\"/>"));
+    assert(contains(&xml, &"algn=\"justLow\""));
+}
+
+@@test
+def lists_count_with_arabic_letters(): unit {
+    let made: mutable presentation = with_slide(arabic(), layout_kind.title_and_content());
+    match made.slide(0).placeholder_at(1) with
+    | some(shape) -> {
+        assert(is_done(made.slide_mut(0).set_shape_text(shape, &"أولا\nثانيا")));
+        for (numbering, name) in [(list_numbering.arabic_alphabet(), "arabicAlphaPeriod"), (list_numbering.arabic_abjad(), "arabicAbjadPeriod")] {
+            let look: mutable paragraph_style = new_paragraph_style();
+            look.set_bullet(bullet.number(numbering, 1));
+            assert(is_done(made.slide_mut(0).apply_paragraph_style(shape, &look)));
+            assert(contains(&xml_of(&made, &"/ppt/slides/slide1.xml"), &name));
+        }
+    }
+    | none -> { assert(false); };
+}
+
+@@test
+def digits_are_arabic_when_asked(): unit {
+    assert(new_paragraph(&"عام 2026").with_arabic_digits().text() == "عام ٢٠٢٦");
+    let made: mutable presentation = with_slide(arabic(), layout_kind.title_only());
+    assert(is_done(made.set_first_number(12)));
+    assert(is_done(made.show_slide_number(0, true)));
+    match made.slide(0).placeholder(placeholder_kind.slide_number()) with
+    | some(shape) -> { assert(made.slide(0).shape_text(shape) == "١٢"); }
+    | none -> { assert(false); };
+}
+
+@@test
+def table_has_its_first_column_on_the_right(): unit {
+    let made: mutable presentation = with_slide(arabic(), layout_kind.blank());
+    let table: table = new_text_table(&[["الاسم", "المبلغ"], ["منى", "٣٠٠"]], 6096000, true);
+    let _shape: shape = made_shape(made.slide_mut(0).add_table(&table, 914400, 914400));
+    let after: presentation = again(&made);
+    match after.slide(0).table(after.slide(0).shapes()[0]) with
+    | ok(read) -> { assert(read.style().right_to_left() && read.cell(0, 0).text() == "الاسم"); }
+    | err(_) -> { assert(false); };
+    assert(contains(&xml_of(&made, &"/ppt/slides/slide1.xml"), &"rtl=\"1\""));
+}
+
+@@test
+def text_box_has_columns_from_the_right(): unit {
+    let made: mutable presentation = with_slide(arabic(), layout_kind.blank());
+    let shape: shape = made_shape(made.slide_mut(0).add_text_box(new_shape_frame(0, 0, 6000000, 600000)));
+    let frame: mutable text_frame_style = new_text_frame_style();
+    frame.set_columns(2, 180000, true);
+    assert(is_done(made.slide_mut(0).set_text_frame(shape, frame)));
+    let read: text_frame_style = made.slide(0).text_frame(shape);
+    assert(read.columns() == some(2) && read.columns_right_to_left() == some(true));
+    assert(contains(&xml_of(&made, &"/ppt/slides/slide1.xml"), &"rtlCol=\"1\""));
+}
+
+@@test
+def chart_starts_from_the_right(): unit {
+    let made: mutable presentation = with_slide(arabic(), layout_kind.blank());
+    let chart: mutable chart = new_chart(chart_kind.column(chart_grouping.clustered()), ["الأول", "الثاني"], [new_series(&"المبيعات", &[10.0, 12.0])]);
+    chart.set_right_to_left(true);
+    match made.store_chart(&chart) with
+    | ok(kept) -> {
+        let xml: string = xml_of_chart(&mutable made, &kept);
+        assert(contains(&xml, &"<c:orientation val=\"maxMin\"/>"));
+        match made.chart_data(&kept) with
+        | ok(data) -> { assert(data.right_to_left() && (*data.categories())[1] == "الثاني"); }
+        | err(_) -> { assert(false); };
+    }
+    | err(_) -> { assert(false); };
+}
+
+def xml_of_chart(target: &mutable presentation, kept: &stored_chart): string {
+    let _shape: shape = made_shape(target.slide_mut(0).add_chart(kept, new_shape_frame(0, 0, 5000000, 3000000)));
+    return xml_of(target, kept.part());
+}
+
+@@test
+def search_overlooks_vowel_marks(): unit {
+    let made: mutable presentation = with_slide(arabic(), layout_kind.title_only());
+    assert(is_done(made.slide_mut(0).set_title(&"خُطَّة الأعمال")));
+    assert(made.find(&"خطة الاعمال") == [0]);
+    assert(length(made.find(&"ميزانية")) == 0);
+}
+
+@@test
+def notes_are_written_from_the_right(): unit {
+    let made: mutable presentation = with_slide(arabic(), layout_kind.title_only());
+    assert(is_done(made.set_notes(0, &"رحب بالحضور")));
+    assert(again(&made).notes_text(0) == "رحب بالحضور");
+    let page: string = xml_of(&made, &"/ppt/notesSlides/notesSlide1.xml");
+    assert(contains(&page, &"rtl=\"1\""));
+}

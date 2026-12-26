@@ -1,0 +1,318 @@
+// New presentations, slides and sections, and what stays when a file is changed.
+import pptx;
+import open_packaging;
+import std.panicking;
+import std.str;
+import std.string.from_bytes;
+import std.slice.join;
+
+def fresh(): presentation {
+    match new_presentation() with
+    | ok(made) -> { return made; }
+    | err(_) -> { assert(false); return fresh(); };
+}
+
+def file_of(source: &presentation): vector u8 {
+    match write_presentation(source) with
+    | ok(file) -> { return file; }
+    | err(_) -> { assert(false); return []; };
+}
+
+def again(source: &presentation): presentation {
+    match read_presentation(&file_of(source)) with
+    | ok(read) -> { return read; }
+    | err(_) -> { assert(false); return again(source); };
+}
+
+def package_of(source: &presentation): opc_package {
+    match read_opc_package(&file_of(source)) with
+    | ok(package) -> { return package; }
+    | err(_) -> { assert(false); return new_opc_package(); };
+}
+
+// The XML of a part of the written file, empty when there is no such part.
+def xml_of(source: &presentation, name: &str): string {
+    let package: opc_package = package_of(source);
+    return match package.position(name) with | some(place) -> from_bytes(package.part(place).data()) | none -> "";
+}
+
+def add(target: &mutable presentation, kind: layout_kind, title: &str): int {
+    match target.add_slide_of_kind(kind) with
+    | ok(number) -> {
+        if (*title != "") { assert(is_done(target.slide_mut(number).set_title(title))); };
+        return number;
+    }
+    | err(_) -> { assert(false); return -1; };
+}
+
+def has_value<t>(value: &option t): bool { return match *value with | some(_) -> true | none -> false; }
+def is_done(outcome: result bool, presentation_error): bool { return match outcome with | ok(_) -> true | err(_) -> false; }
+def has_size(source: &presentation, width: int, height: int): bool {
+    let (found_width, found_height): (int, int) = source.size();
+    return found_width == width && found_height == height;
+}
+def error_of(outcome: result bool, presentation_error): string { return match outcome with | ok(_) -> "" | err(error) -> error.message(); }
+
+def titles(source: &presentation): string {
+    let found: mutable vector string = [];
+    for one in source.slides() { append(found, one.title_text()); }
+    return join(&found, &"|");
+}
+
+// Three slides with the titles A, B and C.
+def three(): presentation {
+    let made: mutable presentation = fresh();
+    for title in ["A", "B", "C"] { add(&mutable made, layout_kind.title_only(), &title); }
+    return made;
+}
+
+@@test
+def new_presentation_has_nine_layouts(): unit {
+    let made: presentation = again(&fresh());
+    assert(made.slide_count() == 0);
+    assert(length(*made.masters()) == 1);
+    assert(length(*made.layouts()) == 9);
+    assert(made.layout_named(&"Title Only") == some(5));
+    assert(made.layout_of_kind(layout_kind.title_slide()) == some(0));
+    assert(made.layout_of_kind(layout_kind.picture_with_caption()) == some(8));
+    assert(!made.right_to_left());
+}
+
+@@test
+def sizes_are_those_of_the_programs(): unit {
+    assert(has_size(&fresh(), 12192000, 6858000));
+    match new_presentation(slide_size.standard()) with
+    | ok(made) -> {
+        assert(has_size(&made, 9144000, 6858000));
+        assert(contains(&xml_of(&made, &"/ppt/presentation.xml"), &"type=\"screen4x3\""));
+    }
+    | err(_) -> { assert(false); };
+    // The smallest side is an inch.
+    match new_presentation(slide_size.custom(914399, 6858000)) with | ok(_) -> { assert(false); } | err(_) -> { };
+    let made: mutable presentation = fresh();
+    assert(is_done(made.set_size(slide_size.custom(7560000, 10692000))));
+    assert(has_size(&again(&made), 7560000, 10692000));
+}
+
+@@test
+def slide_takes_the_placeholders_of_its_layout(): unit {
+    let made: mutable presentation = fresh();
+    let number: int = add(&mutable made, layout_kind.two_contents(), &"Plan");
+    let read: presentation = again(&made);
+    let slide: &slide = read.slide(number);
+    // The title and two contents, without the date, the footer and the number.
+    assert(length(slide.placeholders()) == 3);
+    assert(slide.title_text() == "Plan");
+    assert(read.slide_layout(number) == made.layout_of_kind(layout_kind.two_contents()));
+    match slide.placeholder_at(1) with
+    | some(left) -> {
+        assert(!has_value(&slide.frame(left)));
+        // Half of the width that the template for 4:3 has, in proportion.
+        assert(read.frame_of(number, left) == some(new_shape_frame(609600, 1600200, 5384800, 4525963)));
+    }
+    | none -> { assert(false); };
+}
+
+@@test
+def slide_ids_start_at_256(): unit {
+    let xml: string = xml_of(&three(), &"/ppt/presentation.xml");
+    for id in ["id=\"256\"", "id=\"257\"", "id=\"258\""] { assert(contains(&xml, &id)); }
+}
+
+@@test
+def slides_move_and_go(): unit {
+    let made: mutable presentation = three();
+    assert(is_done(made.move_slide(0, 2)));
+    assert(titles(&made) == "B|C|A");
+    assert(titles(&again(&made)) == "B|C|A");
+    assert(is_done(made.move_slide(2, 1)));
+    assert(titles(&again(&made)) == "B|A|C");
+    assert(is_done(made.remove_slide(1)));
+    assert(titles(&again(&made)) == "B|C");
+    assert(error_of(made.remove_slide(2)) == "the presentation has no such slide");
+    assert(xml_of(&made, &"/ppt/slides/slide1.xml") == "");
+}
+
+@@test
+def removed_slide_takes_its_links_along(): unit {
+    let made: mutable presentation = three();
+    let target: string = copy_text(made.slide(1).part_name());
+    match made.slide(0).title() with
+    | some(shape) -> { assert(is_done(made.slide_mut(0).set_shape_link(shape, new_slide_link(link_target.slide(target))))); }
+    | none -> { assert(false); };
+    assert(contains(&xml_of(&made, &"/ppt/slides/slide1.xml"), &"hlinkClick"));
+    assert(is_done(made.remove_slide(1)));
+    assert(!contains(&xml_of(&made, &"/ppt/slides/slide1.xml"), &"hlinkClick"));
+}
+
+@@test
+def copy_stands_after_its_slide(): unit {
+    let made: mutable presentation = three();
+    assert(is_done(made.set_notes(0, &"say hello")));
+    match made.duplicate_slide(0) with | ok(number) -> { assert(number == 1); } | err(_) -> { assert(false); };
+    assert(is_done(made.slide_mut(1).set_title(&"A2")));
+    assert(is_done(made.set_notes(1, &"say more")));
+    let read: presentation = again(&made);
+    assert(titles(&read) == "A|A2|B|C");
+    assert(read.notes_text(0) == "say hello");
+    assert(read.notes_text(1) == "say more");
+}
+
+@@test
+def hidden_slide_stays_hidden(): unit {
+    let made: mutable presentation = three();
+    made.slide_mut(1).set_hidden(true);
+    let read: presentation = again(&made);
+    assert(!read.slide(0).hidden());
+    assert(read.slide(1).hidden());
+}
+
+@@test
+def every_slide_is_in_a_section(): unit {
+    let made: mutable presentation = three();
+    assert(length(made.sections()) == 0);
+    assert(is_done(made.add_section(&"End", 2)));
+    assert(is_done(made.add_section(&"Middle", 1)));
+    let read: mutable presentation = again(&made);
+    let sections: vector presentation_section = read.sections();
+    assert(length(sections) == 3);
+    assert(*sections[0].name() == "Default Section" && *sections[0].slides() == [0]);
+    assert(*sections[1].name() == "Middle" && *sections[1].slides() == [1]);
+    assert(*sections[2].name() == "End" && *sections[2].slides() == [2]);
+    // A new slide joins the last section, and a moved one that of the slide before it.
+    add(&mutable read, layout_kind.blank(), &"");
+    assert(*read.sections()[2].slides() == [2, 3]);
+    assert(is_done(read.move_slide(3, 1)));
+    assert(*read.sections()[0].slides() == [0, 1]);
+    assert(is_done(read.rename_section(1, &"Core")));
+    assert(is_done(read.remove_section(0)));
+    assert(*read.sections()[0].name() == "Core" && *read.sections()[0].slides() == [0, 1, 2]);
+    assert(is_done(read.remove_section(1)));
+    assert(is_done(read.remove_section(0)));
+    assert(!contains(&xml_of(&read, &"/ppt/presentation.xml"), &"sectionLst"));
+}
+
+@@test
+def notes_are_kept_by_slide(): unit {
+    let made: mutable presentation = three();
+    assert(!made.has_notes(0));
+    assert(is_done(made.set_notes(1, &"first line\nsecond line")));
+    assert(is_done(made.set_notes(2, &"third")));
+    let read: presentation = again(&made);
+    assert(read.notes_text(0) == "");
+    assert(read.notes_text(1) == "first line\nsecond line");
+    assert(read.has_notes(2));
+    // One master serves all pages.
+    assert(xml_of(&made, &"/ppt/notesMasters/notesMaster1.xml") != "");
+    assert(xml_of(&made, &"/ppt/notesMasters/notesMaster2.xml") == "");
+}
+
+@@test
+def footer_date_and_number_come_from_the_layout(): unit {
+    let made: mutable presentation = three();
+    assert(is_done(made.show_footer(0, &"Confidential")));
+    assert(is_done(made.show_date(0, &"1 May 2026")));
+    assert(is_done(made.show_slide_number(0)));
+    assert(is_done(made.show_current_date(1, 1, &"5/1/2026", &"en-US")));
+    let read: presentation = again(&made);
+    for (kind, text) in [(placeholder_kind.footer(), "Confidential"), (placeholder_kind.date(), "1 May 2026"), (placeholder_kind.slide_number(), "1")] {
+        match read.slide(0).placeholder(kind) with
+        | some(shape) -> { assert(read.slide(0).shape_text(shape) == text); }
+        | none -> { assert(false); };
+    }
+    assert(contains(&xml_of(&made, &"/ppt/slides/slide1.xml"), &"type=\"slidenum\""));
+    assert(contains(&xml_of(&made, &"/ppt/slides/slide2.xml"), &"type=\"datetime1\""));
+    assert(is_done(made.hide_placeholder(0, placeholder_kind.footer())));
+    assert(!has_value(&made.slide(0).placeholder(placeholder_kind.footer())));
+    assert(error_of(made.show_current_date(1, 14, &"")) == "the value is outside what the format allows: date format");
+}
+
+@@test
+def theme_changes_for_every_master(): unit {
+    let made: mutable presentation = fresh();
+    assert(is_done(made.set_theme_fonts(&new_theme_fonts(&"Georgia", &"Amiri", &"", &"Cairo"))));
+    assert(is_done(made.set_theme_color(theme_slot.accent1(), 0x0B7A75)));
+    let read: presentation = again(&made);
+    match read.theme_fonts() with
+    | ok(fonts) -> {
+        assert(*fonts.titles() == "Georgia" && *fonts.complex_titles() == "Amiri");
+        assert(*fonts.texts() == "Calibri" && *fonts.complex_texts() == "Cairo");
+    }
+    | err(_) -> { assert(false); };
+    assert(contains(&xml_of(&read, &"/ppt/theme/theme1.xml"), &"<a:accent1><a:srgbClr val=\"0B7A75\"/></a:accent1>"));
+    assert(!is_done(made.set_theme_color(theme_slot.accent1(), 0x1000000)));
+}
+
+@@test
+def properties_are_replaced(): unit {
+    let made: mutable presentation = fresh();
+    for title in ["Draft", "Report"] {
+        let properties: mutable opc_core_properties = new_opc_core_properties();
+        properties.set(opc_property.title(), &title);
+        assert(is_done(made.set_properties(&properties)));
+    }
+    match again(&made).properties() with
+    | ok(properties) -> { assert(*properties.value(opc_property.title()) == "Report"); }
+    | err(_) -> { assert(false); };
+}
+
+@@test
+def text_is_found_and_replaced_everywhere(): unit {
+    let made: mutable presentation = three();
+    assert(is_done(made.slide_mut(1).set_title(&"Hello {name}, dear {name}")));
+    assert(is_done(made.set_notes(2, &"greet {name}")));
+    assert(made.find(&"{name}") == [1, 2]);
+    assert(made.replace_text(&"{name}", &"Muna") == 3);
+    assert(made.text() == "A\n\nHello Muna, dear Muna\n\nC");
+    assert(again(&made).text(true) == "A\n\nHello Muna, dear Muna\n\nC\ngreet Muna");
+}
+
+@@test
+def unknown_parts_and_untouched_slides_stay_byte_for_byte(): unit {
+    let package: mutable opc_package = package_of(&three());
+    let comment: vector u8 = bytes_from_text("<x:notes xmlns:x=\"urn:example\"> kept </x:notes>");
+    match package.add(new_opc_part(&"/custom/data.xml", &"application/xml", clone(&comment))) with | ok(_) -> { } | err(_) -> { assert(false); };
+    package.relate(&"urn:example:data", &"custom/data.xml");
+    let first: vector u8 = match package.position(&"/ppt/slides/slide1.xml") with | some(place) -> clone(package.part(place).data()) | none -> [];
+    let file: vector u8 = match write_opc_package(&package) with | ok(written) -> written | err(_) -> [];
+    match read_presentation(&file) with
+    | ok(opened) -> {
+        let changed: mutable presentation = opened;
+        assert(is_done(changed.slide_mut(1).set_title(&"new")));
+        let after: opc_package = package_of(&changed);
+        match after.position(&"/custom/data.xml") with | some(place) -> { assert(*after.part(place).data() == comment); } | none -> { assert(false); };
+        match after.position(&"/ppt/slides/slide1.xml") with | some(place) -> { assert(*after.part(place).data() == first); } | none -> { assert(false); };
+        assert(contains(&xml_of(&changed, &"/ppt/slides/slide2.xml"), &"<a:t>new</a:t>"));
+        assert(has_value(&opc_relationship_by_kind(after.relationships(), &"urn:example:data")));
+    }
+    | err(_) -> { assert(false); };
+}
+
+@@test
+def damaged_and_foreign_files_are_refused(): unit {
+    match read_presentation(&bytes_from_text("not an archive")) with
+    | ok(_) -> { assert(false); }
+    | err(error) -> { assert(error.message() != "" && error.arabic_message() != ""); };
+    // A package that holds a document of another kind.
+    let package: mutable opc_package = new_opc_package();
+    package.relate(&office_document_relationship, &"word/document.xml");
+    let kind: string = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
+    match package.add(new_opc_part(&"/word/document.xml", &kind, bytes_from_text("<document/>"))) with | ok(_) -> { } | err(_) -> { assert(false); };
+    match write_opc_package(&package) with
+    | err(_) -> { assert(false); }
+    | ok(file) -> {
+        match read_presentation(&file) with
+        | ok(_) -> { assert(false); }
+        | err(error) -> {
+            assert(error.message() == "the package holds no presentation");
+            assert(error.arabic_message() == "ليس في الحزمة عرض تقديمي");
+        };
+    };
+}
+
+@@test
+def file_that_expands_beyond_the_limit_is_refused(): unit {
+    let file: vector u8 = file_of(&three());
+    match read_presentation(&file, new_opc_limits(5000, 536870912, 20000)) with | ok(_) -> { assert(false); } | err(_) -> { };
+    match read_presentation(&file, new_opc_limits(5, 536870912, 536870912)) with | ok(_) -> { assert(false); } | err(_) -> { };
+}

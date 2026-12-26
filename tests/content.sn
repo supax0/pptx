@@ -1,0 +1,432 @@
+// Text, shapes, pictures, tables, charts, media and motion on slides.
+import pptx;
+import open_packaging;
+import images;
+import std.panicking;
+import std.str;
+import std.string.from_bytes;
+import std.slice.join;
+import std.string.number;
+
+let first_part: string = "/ppt/slides/slide1.xml";
+
+// A presentation with one empty slide.
+def empty_slide(): presentation {
+    match new_presentation() with
+    | ok(made) -> {
+        let target: mutable presentation = made;
+        match target.add_slide_of_kind(layout_kind.blank()) with | ok(_) -> { } | err(_) -> { assert(false); };
+        return target;
+    }
+    | err(_) -> { assert(false); return empty_slide(); };
+}
+
+def package_of(source: &presentation): opc_package {
+    match write_presentation(source) with
+    | ok(file) -> { match read_opc_package(&file) with | ok(package) -> { return package; } | err(_) -> { assert(false); return new_opc_package(); }; }
+    | err(_) -> { assert(false); return new_opc_package(); };
+}
+
+def again(source: &presentation): presentation {
+    match write_presentation(source) with
+    | ok(file) -> { match read_presentation(&file) with | ok(read) -> { return read; } | err(_) -> { assert(false); return again(source); }; }
+    | err(_) -> { assert(false); return again(source); };
+}
+
+def xml_of(source: &presentation, name: &str): string {
+    let package: opc_package = package_of(source);
+    return match package.position(name) with | some(place) -> from_bytes(package.part(place).data()) | none -> "";
+}
+
+def made_shape(outcome: result shape, presentation_error): shape {
+    match outcome with | ok(shape) -> { return shape; } | err(_) -> { assert(false); return { عقدة: 0 }; };
+}
+
+def has_value<t>(value: &option t): bool { return match *value with | some(_) -> true | none -> false; }
+def is_done(outcome: result bool, presentation_error): bool { return match outcome with | ok(_) -> true | err(_) -> false; }
+
+def picture_of(width: int, height: int, color: u32): vector u8 {
+    let pixels: mutable vector u32 = [];
+    for _ in 0..width * height { append(pixels, color); }
+    match bitmap_from_pixels(width, height, pixels) with
+    | ok(drawn) -> { match encode_image(&drawn, image_format.png()) with | ok(file) -> { return file; } | err(_) -> { assert(false); return []; }; }
+    | err(_) -> { assert(false); return []; };
+}
+
+def stored(target: &mutable presentation, file: vector u8): stored_picture {
+    match target.store_picture(file) with | ok(picture) -> { return picture; } | err(_) -> { assert(false); return { جزء: "", متجهة: "", عرض: 0, ارتفاع: 0 }; };
+}
+
+def small_frame(): shape_frame { return new_shape_frame(914400, 914400, 1828800, 914400); }
+
+@@test
+def lengths_are_counted_in_emu(): unit {
+    // The values are those of S. Canny's pptx, tests/test_util, lines 27-33.
+    assert(inches(1.1) == 1005840);
+    assert(centimeters(2.53) == 910800);
+    assert(points(24.5) == 311150);
+}
+
+@@test
+def text_keeps_its_style(): unit {
+    let made: mutable presentation = empty_slide();
+    let shape: shape = made_shape(made.slide_mut(0).add_text_box(small_frame()));
+    let style: mutable run_style = new_run_style();
+    style.set_bold(true);
+    style.set_size(2400);
+    style.set_font(&"Georgia");
+    style.set_color(theme_color(theme_slot.accent2()));
+    style.set_link(new_slide_link(link_target.address("https://example.com/")));
+    let paragraph: mutable paragraph = new_paragraph(&"plain ");
+    paragraph.add_run(new_styled_run(&"strong", clone(&style)));
+    let look: mutable paragraph_style = new_paragraph_style();
+    look.set_alignment(alignment.center());
+    look.set_line_spacing(line_spacing.percent(150));
+    look.set_bullet(bullet.number(list_numbering.number_period(), 3));
+    paragraph.set_style(clone(&look));
+    assert(is_done(made.slide_mut(0).set_paragraphs(shape, &[paragraph])));
+    let read: presentation = again(&made);
+    let shapes: vector shape = read.slide(0).shapes();
+    let paragraphs: vector paragraph = read.slide(0).paragraphs(shapes[0]);
+    assert(length(paragraphs) == 1 && paragraphs[0].text() == "plain strong");
+    assert(paragraphs[0].style().alignment() == some(alignment.center()));
+    assert(paragraphs[0].style().line_spacing() == some(line_spacing.percent(150)));
+    match (*paragraphs[0].items())[1] with
+    | paragraph_item.run(run) -> {
+        assert(run.style().bold() == some(true) && run.style().size() == some(2400));
+        assert(*run.style().font() == "Georgia");
+        assert(run.style().color() == some(theme_color(theme_slot.accent2())));
+        match *run.style().link() with
+        | some(link) -> { assert(*link.target() == link_target.address("https://example.com/")); }
+        | none -> { assert(false); };
+    }
+    | _ -> { assert(false); };
+    let xml: string = xml_of(&made, &first_part);
+    assert(contains(&xml, &"<a:buAutoNum type=\"arabicPeriod\" startAt=\"3\"/>"));
+    assert(contains(&xml, &"<a:spcPct val=\"150000\"/>"));
+}
+
+@@test
+def text_frame_settings_are_kept(): unit {
+    let made: mutable presentation = empty_slide();
+    let shape: shape = made_shape(made.slide_mut(0).add_text_box(small_frame()));
+    let frame: mutable text_frame_style = new_text_frame_style();
+    frame.set_margins(new_text_margins(0, 0, 0, 0));
+    frame.set_vertical_alignment(vertical_alignment.center());
+    frame.set_fit(text_fit.shrink_text(90, 10));
+    frame.set_wrap(false);
+    assert(is_done(made.slide_mut(0).set_text_frame(shape, clone(&frame))));
+    let after: presentation = again(&made);
+    let read: text_frame_style = after.slide(0).text_frame(after.slide(0).shapes()[0]);
+    assert(read.vertical_alignment() == some(vertical_alignment.center()));
+    assert(read.fit() == some(text_fit.shrink_text(90, 10)));
+    assert(read.wrap() == some(false));
+}
+
+@@test
+def shape_has_its_fill_outline_shadow_and_turn(): unit {
+    let made: mutable presentation = empty_slide();
+    let shape: shape = made_shape(made.slide_mut(0).add_shape(preset_shape.rounded_rectangle(), small_frame()));
+    let turned: mutable shape_frame = small_frame();
+    turned.set_rotation(45.0);
+    turned.set_flip(true, false);
+    let slide: &mutable slide = made.slide_mut(0);
+    assert(is_done(slide.set_frame(shape, clone(&turned))));
+    assert(is_done(slide.set_fill(shape, fill.gradient(new_gradient([new_gradient_stop(0, rgb_color(0xFF0000)), new_gradient_stop(100000, rgb_color(0x0000FF))])))));
+    let line: mutable outline = new_outline(rgb_color(0x112233), 25400);
+    line.set_dash(line_dash.dash());
+    assert(is_done(slide.set_outline(shape, clone(&line))));
+    assert(is_done(slide.set_shadow(shape, new_shadow(rgb_color(0).with_opacity(40)))));
+    assert(is_done(slide.set_shape_name(shape, &"badge")));
+    assert(is_done(slide.set_alternative_text(shape, &"a badge")));
+    let read: presentation = again(&made);
+    match read.slide(0).shape_named(&"badge") with
+    | some(found) -> {
+        assert(read.slide(0).shape_kind(found) == shape_kind.preset());
+        assert(read.slide(0).preset_name(found) == "roundRect");
+        assert(read.slide(0).frame(found) == some(clone(&turned)));
+        assert(read.slide(0).outline(found) == some(clone(&line)));
+        assert(has_value(&read.slide(0).shadow(found)));
+        assert(read.slide(0).alternative_text(found) == "a badge");
+    }
+    | none -> { assert(false); };
+    // 60000 to a degree.
+    assert(contains(&xml_of(&made, &first_part), &"rot=\"2700000\""));
+}
+
+@@test
+def unknown_preset_is_refused(): unit {
+    let made: mutable presentation = empty_slide();
+    match made.slide_mut(0).add_shape(preset_shape.named("noSuchShape"), small_frame()) with | ok(_) -> { assert(false); } | err(_) -> { };
+    match made.slide_mut(0).add_shape(preset_shape.named("gear6"), small_frame()) with | ok(_) -> { } | err(_) -> { assert(false); };
+}
+
+@@test
+def connector_goes_to_the_site_of_its_shape(): unit {
+    let made: mutable presentation = empty_slide();
+    let slide: &mutable slide = made.slide_mut(0);
+    // The shape is that of S. Canny's pptx, tests/shapes/test_connector: 10, 15, 30 by 36.
+    let shape: shape = made_shape(slide.add_shape(preset_shape.rectangle(), new_shape_frame(10, 15, 30, 36)));
+    let line: shape = made_shape(slide.add_connector(connector_kind.elbow(), 66, 99, 99, 138));
+    assert(is_done(slide.connect_start(line, shape, 3)));
+    // From the middle of the right side, at 40 and 33, to the end that stays.
+    assert(slide.frame(line) == some(new_shape_frame(40, 33, 59, 105)));
+    assert(is_done(slide.connect_end(line, shape, 0)));
+    match slide.frame(line) with
+    | some(frame) -> { assert(frame.x() == 25 && frame.y() == 15 && frame.width() == 15 && frame.height() == 18); assert(frame.flipped_horizontally() && frame.flipped_vertically()); }
+    | none -> { assert(false); };
+    let id: string = join(&["<a:stCxn id=\"", int_to_text(slide.shape_id(shape)), "\" idx=\"3\"/>"], &"");
+    assert(contains(&xml_of(&made, &first_part), &id));
+}
+
+@@test
+def group_holds_its_shapes(): unit {
+    let made: mutable presentation = empty_slide();
+    let slide: &mutable slide = made.slide_mut(0);
+    let one: shape = made_shape(slide.add_shape(preset_shape.ellipse(), new_shape_frame(100, 200, 300, 400)));
+    let two: shape = made_shape(slide.add_shape(preset_shape.star(), new_shape_frame(1000, 100, 200, 200)));
+    let group: shape = made_shape(slide.group(&[one, two]));
+    assert(slide.frame(group) == some(new_shape_frame(100, 100, 1100, 500)));
+    assert(length(slide.shapes()) == 1);
+    assert(length(slide.group_shapes(group)) == 2);
+    assert(length(slide.all_shapes()) == 3);
+    assert(is_done(slide.remove_shape(group)));
+    assert(!slide.holds(one));
+}
+
+@@test
+def same_picture_is_stored_once(): unit {
+    let made: mutable presentation = empty_slide();
+    let picture: stored_picture = stored(&mutable made, picture_of(4, 3, 0xFFFF0000));
+    let same: stored_picture = stored(&mutable made, picture_of(4, 3, 0xFFFF0000));
+    let other: stored_picture = stored(&mutable made, picture_of(4, 3, 0xFF00FF00));
+    assert(*picture.part() == *same.part() && *picture.part() != *other.part());
+    // A pixel is 9525 units at 96 to the inch.
+    assert(picture.natural_frame(0, 0) == new_shape_frame(0, 0, 38100, 28575));
+    let shape: shape = made_shape(made.slide_mut(0).add_picture(&picture, picture.natural_frame(0, 0), &"red"));
+    assert(is_done(made.slide_mut(0).set_crop(shape, new_picture_crop(25000, 0, 10000, 5000))));
+    let read: presentation = again(&made);
+    let found: shape = read.slide(0).shapes()[0];
+    assert(read.slide(0).shape_kind(found) == shape_kind.picture());
+    assert(read.slide(0).alternative_text(found) == "red");
+    let crop: picture_crop = read.slide(0).crop(found);
+    assert(crop.left() == 25000 && crop.top() == 0 && crop.right() == 10000 && crop.bottom() == 5000);
+    assert(read.part_data(&read.slide(0).picture_part(found)) == some(picture_of(4, 3, 0xFFFF0000)));
+}
+
+@@test
+def picture_of_a_removed_shape_goes_too(): unit {
+    let made: mutable presentation = empty_slide();
+    let picture: stored_picture = stored(&mutable made, picture_of(2, 2, 0xFF102030));
+    let shape: shape = made_shape(made.slide_mut(0).add_picture(&picture, small_frame()));
+    let read: mutable presentation = again(&made);
+    let found: shape = read.slide(0).shapes()[0];
+    assert(has_value(&package_of(&read).position(picture.part())));
+    assert(is_done(read.slide_mut(0).remove_shape(found)));
+    assert(!has_value(&package_of(&read).position(picture.part())));
+    assert(is_done(made.slide_mut(0).remove_shape(shape)));
+}
+
+@@test
+def drawing_has_a_picture_for_other_programs(): unit {
+    let made: mutable presentation = empty_slide();
+    let picture: stored_picture = stored(&mutable made, picture_of(8, 8, 0xFF000000));
+    let svg: vector u8 = bytes_from_text("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\"/>");
+    match made.store_svg(svg, &picture) with
+    | ok(drawing) -> {
+        let _shape: shape = made_shape(made.slide_mut(0).add_picture(&drawing, small_frame()));
+        assert(has_value(&package_of(&made).position(drawing.drawing())));
+        assert(contains(&xml_of(&made, &first_part), &"asvg:svgBlip"));
+    }
+    | err(_) -> { assert(false); };
+    match made.store_svg(bytes_from_text("<html/>"), &picture) with | ok(_) -> { assert(false); } | err(_) -> { };
+    match made.store_picture(bytes_from_text("GIF")) with | ok(_) -> { assert(false); } | err(_) -> { };
+}
+
+@@test
+def picture_fills_its_placeholder(): unit {
+    let made: mutable presentation = empty_slide();
+    // The values are those of S. Canny's pptx, tests/shapes/test_placeholder, line 467: a picture of 4:3 in
+    // a square loses an eighth of its width on each side.
+    let wide: stored_picture = stored(&mutable made, picture_of(444, 333, 0xFFFFFFFF));
+    let crop: picture_crop = wide.crop_to_fill(&new_shape_frame(0, 0, 99, 99));
+    assert(crop.left() == 12500 && crop.right() == 12500 && crop.top() == 0 && crop.bottom() == 0);
+    match made.add_slide_of_kind(layout_kind.picture_with_caption()) with
+    | ok(number) -> {
+        match made.slide(number).placeholder(placeholder_kind.picture()) with
+        | some(place) -> {
+            let shape: shape = made_shape(made.insert_picture(number, place, &wide, &"wall"));
+            assert(made.slide(number).placeholder(placeholder_kind.picture()) == some(shape));
+            assert(made.slide(number).shape_kind(shape) == shape_kind.picture());
+            assert(length(made.slide(number).placeholders()) == 3);
+        }
+        | none -> { assert(false); };
+    }
+    | err(_) -> { assert(false); };
+}
+
+@@test
+def table_keeps_cells_merges_and_style(): unit {
+    let made: mutable presentation = empty_slide();
+    let table: mutable table = new_text_table(&[["Name", "Q1", "Q2"], ["Muna", "3", "4"], ["Total", "7", ""]], 6096000);
+    assert(is_done(table.merge(2, 1, 1, 2)));
+    assert(!is_done(table.merge(1, 2, 2, 1)));
+    let style: mutable cell_style = new_cell_style();
+    style.set_fill(fill.color(rgb_color(0xFFEEDD)));
+    style.set_borders(new_outline(rgb_color(0), 12700));
+    table.cell_mut(1, 0).set_style(clone(&style));
+    let shape: shape = made_shape(made.slide_mut(0).add_table(&table, 914400, 914400));
+    assert(is_done(made.slide_mut(0).set_cell_text(shape, 1, 1, &"5")));
+    assert(is_done(made.slide_mut(0).add_table_row(shape, &["Badr", "1", "2"])));
+    let read: presentation = again(&made);
+    match read.slide(0).table(read.slide(0).shapes()[0]) with
+    | ok(found) -> {
+        assert(length(*found.rows()) == 4 && found.width() == 6096000);
+        assert(found.cell(1, 1).text() == "5" && found.cell(3, 0).text() == "Badr");
+        assert(found.cell(2, 1).column_span() == 2 && found.cell(2, 2).covered());
+        assert(*found.cell(1, 0).style().fill() == some(fill.color(rgb_color(0xFFEEDD))));
+        assert(*found.style().id() == default_table_style);
+        assert(found.style().first_row() && found.style().banded_rows());
+    }
+    | err(_) -> { assert(false); };
+}
+
+def sales(kind: chart_kind): chart {
+    return new_chart(kind, ["Foo", "Bar", "Baz"], [new_series(&"North", &[1.0, 2.5, 4.0]), new_series_with_gaps(&"South", [some(3.0), none, some(5.0)])]);
+}
+
+@@test
+def chart_has_a_workbook_of_its_data(): unit {
+    let made: mutable presentation = empty_slide();
+    let chart: mutable chart = sales(chart_kind.column(chart_grouping.clustered()));
+    chart.set_title(&"Sales");
+    match made.store_chart(&chart) with
+    | ok(kept) -> {
+        let _shape: shape = made_shape(made.slide_mut(0).add_chart(&kept, small_frame(), &"sales by quarter"));
+        let read: presentation = again(&made);
+        match read.slide(0).shape_chart(read.slide(0).shapes()[0]) with
+        | some(found) -> {
+            match read.chart_data(&found) with
+            | ok(data) -> {
+                assert(*data.kind() == chart_kind.column(chart_grouping.clustered()));
+                assert(*data.title() == "Sales" && *data.categories() == ["Foo", "Bar", "Baz"]);
+                assert(*(*data.series())[1].values() == [some(3.0), none, some(5.0)]);
+            }
+            | err(_) -> { assert(false); };
+        }
+        | none -> { assert(false); };
+        // The ranges are those of S. Canny's pptx, tests/chart/test_xlsx, lines 166, 219 and 235.
+        let xml: string = xml_of(&made, kept.part());
+        for range in ["Sheet1!$A$2:$A$4", "Sheet1!$B$1", "Sheet1!$B$2:$B$4", "Sheet1!$C$2:$C$4"] { assert(contains(&xml, &range)); }
+        assert(has_value(&package_of(&made).position(&"/ppt/embeddings/Microsoft_Excel_Sheet1.xlsx")));
+    }
+    | err(_) -> { assert(false); };
+}
+
+@@test
+def every_kind_of_chart_is_read_as_it_was_written(): unit {
+    let kinds: vector chart_kind = [
+        chart_kind.column(chart_grouping.stacked()), chart_kind.bar(chart_grouping.percent_stacked()), chart_kind.line(chart_grouping.clustered()),
+        chart_kind.area(chart_grouping.stacked()), chart_kind.pie(), chart_kind.doughnut()
+    ];
+    let made: mutable presentation = empty_slide();
+    for kind in &kinds {
+        match made.store_chart(&sales(clone(kind))) with
+        | ok(kept) -> { match made.chart_data(&kept) with | ok(data) -> { assert(*data.kind() == *kind); } | err(_) -> { assert(false); }; }
+        | err(_) -> { assert(false); };
+    }
+    let points: chart = new_chart(chart_kind.scatter(), [], [new_point_series(&"P", [1.0, 2.0], &[3.0, 4.0])]);
+    match made.store_chart(&points) with
+    | ok(kept) -> {
+        match made.chart_data(&kept) with
+        | ok(data) -> { assert(*data.kind() == chart_kind.scatter() && *(*data.series())[0].x_values() == [1.0, 2.0]); }
+        | err(_) -> { assert(false); };
+    }
+    | err(_) -> { assert(false); };
+}
+
+@@test
+def new_data_keep_the_look_of_the_chart(): unit {
+    let made: mutable presentation = empty_slide();
+    let chart: mutable chart = sales(chart_kind.bar(chart_grouping.clustered()));
+    chart.set_title(&"Sales");
+    match made.store_chart(&chart) with
+    | ok(kept) -> {
+        let next: chart = new_chart(chart_kind.column(chart_grouping.clustered()), ["X", "Y"], [new_series(&"East", &[9.0, 8.0])]);
+        assert(is_done(made.set_chart_data(&kept, &next)));
+        match made.chart_data(&kept) with
+        | ok(data) -> {
+            assert(*data.title() == "Sales" && *data.kind() == chart_kind.bar(chart_grouping.clustered()));
+            assert(*data.categories() == ["X", "Y"] && length(*data.series()) == 1 && *(*data.series())[0].name() == "East");
+        }
+        | err(_) -> { assert(false); };
+        let points: chart = new_chart(chart_kind.scatter(), [], [new_point_series(&"P", [1.0], &[3.0])]);
+        assert(!is_done(made.set_chart_data(&kept, &points)));
+    }
+    | err(_) -> { assert(false); };
+    match made.store_chart(&new_chart(chart_kind.pie(), ["one"], [])) with | ok(_) -> { assert(false); } | err(_) -> { };
+}
+
+@@test
+def video_and_audio_are_embedded(): unit {
+    let made: mutable presentation = empty_slide();
+    let poster: stored_picture = stored(&mutable made, picture_of(16, 9, 0xFF000000));
+    for (extension, kind) in [("MP4", shape_kind.video()), ("mp3", shape_kind.audio())] {
+        match made.store_media([1, 2, 3, 4], &extension) with
+        | ok(kept) -> {
+            let shape: shape = made_shape(made.slide_mut(0).add_media(&kept, &poster, small_frame()));
+            assert(made.slide(0).shape_kind(shape) == kind);
+            assert(made.slide(0).media_part(shape) == *kept.part());
+            assert(has_value(&package_of(&made).position(kept.part())));
+        }
+        | err(_) -> { assert(false); };
+    }
+    match made.store_media([1], &"txt") with | ok(_) -> { assert(false); } | err(error) -> { assert(error.message() == "unknown video or audio format: txt"); };
+}
+
+@@test
+def transition_and_animation_are_read_back(): unit {
+    let made: mutable presentation = empty_slide();
+    let slide: &mutable slide = made.slide_mut(0);
+    let one: shape = made_shape(slide.add_shape(preset_shape.rectangle(), small_frame()));
+    let two: shape = made_shape(slide.add_shape(preset_shape.ellipse(), small_frame()));
+    let transition: mutable slide_transition = new_transition(transition_effect.push(transition_side.right()), transition_speed.slow());
+    transition.set_advance(false, some(3000));
+    assert(is_done(slide.set_transition(&transition)));
+    assert(is_done(slide.add_animation(one, entrance_effect.fly_in())));
+    assert(is_done(slide.add_animation(two, entrance_effect.appear(), animation_start.with_previous())));
+    let read: mutable presentation = again(&made);
+    match read.slide(0).transition() with
+    | some(found) -> {
+        assert(*found.effect() == transition_effect.push(transition_side.right()));
+        assert(found.speed() == transition_speed.slow() && !found.advances_on_click() && found.advances_after() == some(3000));
+    }
+    | none -> { assert(false); };
+    let motions: vector shape_animation = read.slide(0).animations();
+    assert(length(motions) == 2);
+    assert(motions[0].effect() == entrance_effect.fly_in() && motions[0].on_click());
+    assert(motions[1].effect() == entrance_effect.appear() && !motions[1].on_click());
+    // The motion of a shape goes with it.
+    let moving: shape = read.slide(0).shapes()[0];
+    assert(is_done(read.slide_mut(0).remove_shape(moving)));
+    assert(length(read.slide(0).animations()) == 1);
+    read.slide_mut(0).remove_transition();
+    assert(!has_value(&read.slide(0).transition()));
+}
+
+@@test
+def wrong_values_are_refused(): unit {
+    let made: mutable presentation = empty_slide();
+    let slide: &mutable slide = made.slide_mut(0);
+    match slide.add_text_box(new_shape_frame(0, 0, -1, 5)) with | ok(_) -> { assert(false); } | err(_) -> { };
+    let shape: shape = made_shape(slide.add_text_box(small_frame()));
+    let style: mutable run_style = new_run_style();
+    // A font has 1 to 4000 points.
+    style.set_size(99);
+    assert(!is_done(slide.apply_run_style(shape, &style)));
+    let level: mutable paragraph_style = new_paragraph_style();
+    level.set_level(9);
+    assert(!is_done(slide.apply_paragraph_style(shape, &level)));
+    assert(!is_done(slide.set_title(&"there is no title here")));
+    match slide.table(shape) with | ok(_) -> { assert(false); } | err(error) -> { assert(error.message() == "the shape is not of the kind: table"); };
+}
