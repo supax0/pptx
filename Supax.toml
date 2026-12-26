@@ -1,0 +1,20 @@
+[package]
+name = "pptx"
+version = "0.1.2"
+description = "PowerPoint presentations (.pptx): making, reading and changing slides, text, shapes, tables, pictures and charts, with right-to-left presentations."
+license = "MIT"
+repository = "https://github.com/supax0/pptx"
+
+[package.names]
+ar = "عروض_باوربوينت"
+
+[dependencies]
+arabic = "0.1.2"
+images = "0.1.2"
+open_packaging = "0.1.2"
+unicode_bidi = "0.1.2"
+xlsx = "0.1.2"
+xml = "0.1.2"
+
+[lib]
+path = "src/pptx.sn"

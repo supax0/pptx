@@ -1,0 +1,106 @@
+// What can be wrong with a presentation, or with what is asked of it.
+استورد تغليف_مفتوح.أخطاء;
+استورد المكتبة.شرائح.وصل;
+
+عام تعداد خطأ_عرض {
+    // The file around the presentation: the archive, its parts and their XML.
+    الحزمة بنوع خطأ_حزمة_مفتوحة،
+    // The package holds something else, such as a document or a workbook.
+    ليس_عرضا،
+    // There is no slide, layout, section or shape at this place.
+    شريحة_مجهولة،
+    تخطيط_مجهول،
+    قسم_مجهول،
+    شكل_مجهول،
+    // The shape is not of the kind the call needs. The text names that kind.
+    شكل_غير_مناسب بنوع نص،
+    // The picture is none of PNG, JPEG, GIF, BMP and SVG, or is damaged.
+    صورة_غير_صالحة بنوع نص،
+    // The extension is of no known video or audio format.
+    وسائط_مجهولة بنوع نص،
+    // Outside what the format allows. The text names the value.
+    قيمة_غير_صالحة بنوع نص،
+    // A merge outside the table, or over cells that are merged already.
+    دمج_غير_صالح،
+    // Series without values, or of different lengths.
+    بيانات_مخطط_غير_صالحة،
+    // The workbook behind a chart could not be made. The text is the message of its package.
+    مصنف_المخطط بنوع نص
+}
+
+// The message of the package layer in Arabic. That layer has English ones only.
+عرف رسالة_الحزمة_العربية(الخطأ: &خطأ_حزمة_مفتوحة): نص {
+    أرجع طابق *الخطأ مع
+    | خطأ_حزمة_مفتوحة.أرشيف_تالف(_) -> "أرشيف زيب تالف أو أكبر من الحد أو غير مدعوم"
+    | خطأ_حزمة_مفتوحة.ملف_مركب -> "الملف مشفر أو بالصيغة الثنائية القديمة"
+    | خطأ_حزمة_مفتوحة.مداخل_كثيرة -> "في الحزمة مداخل أكثر من الحد"
+    | خطأ_حزمة_مفتوحة.اسم_مدخل_غير_آمن(الاسم) -> صل_نصين(&"اسم مدخل غير آمن: "، &الاسم)
+    | خطأ_حزمة_مفتوحة.جزء_مكرر(الاسم) -> صل_نصين(&"جزآن بالاسم نفسه: "، &الاسم)
+    | خطأ_حزمة_مفتوحة.بلا_أنواع_محتوى -> "ليس في الحزمة [Content_Types].xml"
+    | خطأ_حزمة_مفتوحة.اسم_جزء_غير_صالح(الاسم) -> صل_نصين(&"اسم جزء غير صالح: "، &الاسم)
+    | خطأ_حزمة_مفتوحة.جزء_بلا_نوع_محتوى(الاسم) -> صل_نصين(&"جزء بلا نوع محتوى: "، &الاسم)
+    | خطأ_حزمة_مفتوحة.إكس_إم_إل_غير_صالح(الاسم) -> صل_نصين(&"إكس إم إل غير صالح في الجزء: "، &الاسم)
+    | خطأ_حزمة_مفتوحة.نوع_وثيقة_ممنوع(الاسم) -> صل_نصين(&"تصريح نوع وثيقة ممنوع في الجزء: "، &الاسم)
+    | خطأ_حزمة_مفتوحة.علاقة_غير_صالحة(المعرف) -> صل_نصين(&"علاقة غير صالحة: "، &المعرف)
+    | خطأ_حزمة_مفتوحة.جزء_مفقود(الاسم) -> صل_نصين(&"ليس في الحزمة الجزء: "، &الاسم)
+    | خطأ_حزمة_مفتوحة.نص_غير_صالح(الاسم) -> صل_نصين(&"نص فيه محرف لا يسمح به إكس إم إل، في الجزء: "، &الاسم);
+}
+
+نفذ خطأ_عرض {
+    // The message in English, as the packages for documents and workbooks have it.
+    عام عرف الرسالة مرادف message(هذا: &الذات): نص {
+        أرجع طابق *هذا مع
+        | خطأ_عرض.الحزمة(الخطأ) -> الخطأ.الرسالة()
+        | خطأ_عرض.ليس_عرضا -> "the package holds no presentation"
+        | خطأ_عرض.شريحة_مجهولة -> "the presentation has no such slide"
+        | خطأ_عرض.تخطيط_مجهول -> "the presentation has no such layout"
+        | خطأ_عرض.قسم_مجهول -> "the presentation has no such section"
+        | خطأ_عرض.شكل_مجهول -> "the slide has no such shape"
+        | خطأ_عرض.شكل_غير_مناسب(الصنف) -> صل_نصين(&"the shape is not of the kind: "، &الصنف)
+        | خطأ_عرض.صورة_غير_صالحة(السبب) -> صل_نصين(&"the picture cannot be used: "، &السبب)
+        | خطأ_عرض.وسائط_مجهولة(الامتداد) -> صل_نصين(&"unknown video or audio format: "، &الامتداد)
+        | خطأ_عرض.قيمة_غير_صالحة(الاسم) -> صل_نصين(&"the value is outside what the format allows: "، &الاسم)
+        | خطأ_عرض.دمج_غير_صالح -> "the cells to merge are outside the table or merged already"
+        | خطأ_عرض.بيانات_مخطط_غير_صالحة -> "the chart has no series, or a series does not fit the categories"
+        | خطأ_عرض.مصنف_المخطط(السبب) -> صل_نصين(&"the workbook of the chart could not be made: "، &السبب);
+    }
+
+    عام عرف الرسالة_العربية مرادف arabic_message(هذا: &الذات): نص {
+        أرجع طابق *هذا مع
+        | خطأ_عرض.الحزمة(الخطأ) -> رسالة_الحزمة_العربية(&الخطأ)
+        | خطأ_عرض.ليس_عرضا -> "ليس في الحزمة عرض تقديمي"
+        | خطأ_عرض.شريحة_مجهولة -> "ليس في العرض هذه الشريحة"
+        | خطأ_عرض.تخطيط_مجهول -> "ليس في العرض هذا التخطيط"
+        | خطأ_عرض.قسم_مجهول -> "ليس في العرض هذا القسم"
+        | خطأ_عرض.شكل_مجهول -> "ليس في الشريحة هذا الشكل"
+        | خطأ_عرض.شكل_غير_مناسب(الصنف) -> صل_نصين(&"الشكل ليس من الصنف: "، &الصنف)
+        | خطأ_عرض.صورة_غير_صالحة(السبب) -> صل_نصين(&"لا تصلح الصورة: "، &السبب)
+        | خطأ_عرض.وسائط_مجهولة(الامتداد) -> صل_نصين(&"صيغة مجهولة للفيديو أو الصوت: "، &الامتداد)
+        | خطأ_عرض.قيمة_غير_صالحة(الاسم) -> صل_نصين(&"القيمة خارج ما تسمح به الصيغة: "، &الاسم)
+        | خطأ_عرض.دمج_غير_صالح -> "الخلايا المطلوب دمجها خارج الجدول أو مدموجة من قبل"
+        | خطأ_عرض.بيانات_مخطط_غير_صالحة -> "ليس في المخطط سلاسل أو فيه سلسلة لا توافق الفئات"
+        | خطأ_عرض.مصنف_المخطط(السبب) -> صل_نصين(&"تعذر صنع مصنف المخطط: "، &السبب);
+    }
+}
+
+// A result of the package layer as a result of this one.
+عام عرف من_الحزمة<ن>(الحصيلة: نتيجة ن، خطأ_حزمة_مفتوحة): نتيجة ن، خطأ_عرض {
+    طابق الحصيلة مع
+    | نجح(القيمة) -> { أرجع نجح(القيمة); }
+    | فشل(الخطأ) -> { أرجع فشل(خطأ_عرض.الحزمة(الخطأ)); };
+}
+
+عام مرادف presentation_error = خطأ_عرض;
+عام مرادف presentation_error.package = خطأ_عرض.الحزمة;
+عام مرادف presentation_error.not_a_presentation = خطأ_عرض.ليس_عرضا;
+عام مرادف presentation_error.unknown_slide = خطأ_عرض.شريحة_مجهولة;
+عام مرادف presentation_error.unknown_layout = خطأ_عرض.تخطيط_مجهول;
+عام مرادف presentation_error.unknown_section = خطأ_عرض.قسم_مجهول;
+عام مرادف presentation_error.unknown_shape = خطأ_عرض.شكل_مجهول;
+عام مرادف presentation_error.wrong_shape = خطأ_عرض.شكل_غير_مناسب;
+عام مرادف presentation_error.invalid_picture = خطأ_عرض.صورة_غير_صالحة;
+عام مرادف presentation_error.unknown_media = خطأ_عرض.وسائط_مجهولة;
+عام مرادف presentation_error.invalid_value = خطأ_عرض.قيمة_غير_صالحة;
+عام مرادف presentation_error.invalid_merge = خطأ_عرض.دمج_غير_صالح;
+عام مرادف presentation_error.invalid_chart_data = خطأ_عرض.بيانات_مخطط_غير_صالحة;
+عام مرادف presentation_error.chart_workbook = خطأ_عرض.مصنف_المخطط;
