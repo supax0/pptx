@@ -1,0 +1,186 @@
+// The shapes that the format knows by name, and the kinds of placeholders.
+استورد عروض_باوربوينت.ألوان;
+استورد المكتبة.نصوص.من_بايتات;
+
+// The names of ECMA-376-1, ST_ShapeType.
+عام ليكن أسماء_الأشكال: متجه نص = [
+    "line"، "lineInv"، "triangle"، "rtTriangle"، "rect"، "diamond"، "parallelogram"، "trapezoid"، "nonIsoscelesTrapezoid"، "pentagon"،
+    "hexagon"، "heptagon"، "octagon"، "decagon"، "dodecagon"، "star4"، "star5"، "star6"، "star7"، "star8"، "star10"، "star12"، "star16"،
+    "star24"، "star32"، "roundRect"، "round1Rect"، "round2SameRect"، "round2DiagRect"، "snipRoundRect"، "snip1Rect"، "snip2SameRect"،
+    "snip2DiagRect"، "plaque"، "ellipse"، "teardrop"، "homePlate"، "chevron"، "pieWedge"، "pie"، "blockArc"، "donut"، "noSmoking"،
+    "rightArrow"، "leftArrow"، "upArrow"، "downArrow"، "stripedRightArrow"، "notchedRightArrow"، "bentUpArrow"، "leftRightArrow"،
+    "upDownArrow"، "leftUpArrow"، "leftRightUpArrow"، "quadArrow"، "leftArrowCallout"، "rightArrowCallout"، "upArrowCallout"،
+    "downArrowCallout"، "leftRightArrowCallout"، "upDownArrowCallout"، "quadArrowCallout"، "bentArrow"، "uturnArrow"، "circularArrow"،
+    "leftCircularArrow"، "leftRightCircularArrow"، "curvedRightArrow"، "curvedLeftArrow"، "curvedUpArrow"، "curvedDownArrow"، "swooshArrow"،
+    "cube"، "can"، "lightningBolt"، "heart"، "sun"، "moon"، "smileyFace"، "irregularSeal1"، "irregularSeal2"، "foldedCorner"، "bevel"،
+    "frame"، "halfFrame"، "corner"، "diagStripe"، "chord"، "arc"، "leftBracket"، "rightBracket"، "leftBrace"، "rightBrace"، "bracketPair"،
+    "bracePair"، "straightConnector1"، "bentConnector2"، "bentConnector3"، "bentConnector4"، "bentConnector5"، "curvedConnector2"،
+    "curvedConnector3"، "curvedConnector4"، "curvedConnector5"، "callout1"، "callout2"، "callout3"، "accentCallout1"، "accentCallout2"،
+    "accentCallout3"، "borderCallout1"، "borderCallout2"، "borderCallout3"، "accentBorderCallout1"، "accentBorderCallout2"،
+    "accentBorderCallout3"، "wedgeRectCallout"، "wedgeRoundRectCallout"، "wedgeEllipseCallout"، "cloudCallout"، "cloud"، "ribbon"، "ribbon2"،
+    "ellipseRibbon"، "ellipseRibbon2"، "leftRightRibbon"، "verticalScroll"، "horizontalScroll"، "wave"، "doubleWave"، "plus"،
+    "flowChartProcess"، "flowChartDecision"، "flowChartInputOutput"، "flowChartPredefinedProcess"، "flowChartInternalStorage"،
+    "flowChartDocument"، "flowChartMultidocument"، "flowChartTerminator"، "flowChartPreparation"، "flowChartManualInput"،
+    "flowChartManualOperation"، "flowChartConnector"، "flowChartPunchedCard"، "flowChartPunchedTape"، "flowChartSummingJunction"،
+    "flowChartOr"، "flowChartCollate"، "flowChartSort"، "flowChartExtract"، "flowChartMerge"، "flowChartOfflineStorage"،
+    "flowChartOnlineStorage"، "flowChartMagneticTape"، "flowChartMagneticDisk"، "flowChartMagneticDrum"، "flowChartDisplay"، "flowChartDelay"،
+    "flowChartAlternateProcess"، "flowChartOffpageConnector"، "actionButtonBlank"، "actionButtonHome"، "actionButtonHelp"،
+    "actionButtonInformation"، "actionButtonForwardNext"، "actionButtonBackPrevious"، "actionButtonEnd"، "actionButtonBeginning"،
+    "actionButtonReturn"، "actionButtonDocument"، "actionButtonSound"، "actionButtonMovie"، "gear6"، "gear9"، "funnel"، "mathPlus"،
+    "mathMinus"، "mathMultiply"، "mathDivide"، "mathEqual"، "mathNotEqual"، "cornerTabs"، "squareTabs"، "plaqueTabs"، "chartX"، "chartStar"،
+    "chartPlus"
+];
+
+// The usual shapes. `named` takes any other name of the list above.
+@@اشتق(استنساخ، تساوي_جزئي، تساوي)
+عام تعداد شكل_جاهز {
+    مستطيل، مستطيل_مدور، دائرة، مثلث، مثلث_قائم، معين، متوازي_أضلاع، شبه_منحرف، خماسي، سداسي، ثماني، نجمة، سهم_يمين، سهم_يسار، سهم_أعلى،
+    سهم_أسفل، سهم_مزدوج، رأس_سهم، قلب، سحابة، فقاعة_كلام، حلقة، زائد، عملية، قرار، نهاية_مخطط، مستند_مخطط، بيانات_مخطط، باسمه بنوع نص
+}
+
+عام عرف اسم_الشكل_الجاهز(الشكل: &شكل_جاهز): نص {
+    أرجع طابق *الشكل مع
+    | شكل_جاهز.مستطيل -> "rect"
+    | شكل_جاهز.مستطيل_مدور -> "roundRect"
+    | شكل_جاهز.دائرة -> "ellipse"
+    | شكل_جاهز.مثلث -> "triangle"
+    | شكل_جاهز.مثلث_قائم -> "rtTriangle"
+    | شكل_جاهز.معين -> "diamond"
+    | شكل_جاهز.متوازي_أضلاع -> "parallelogram"
+    | شكل_جاهز.شبه_منحرف -> "trapezoid"
+    | شكل_جاهز.خماسي -> "pentagon"
+    | شكل_جاهز.سداسي -> "hexagon"
+    | شكل_جاهز.ثماني -> "octagon"
+    | شكل_جاهز.نجمة -> "star5"
+    | شكل_جاهز.سهم_يمين -> "rightArrow"
+    | شكل_جاهز.سهم_يسار -> "leftArrow"
+    | شكل_جاهز.سهم_أعلى -> "upArrow"
+    | شكل_جاهز.سهم_أسفل -> "downArrow"
+    | شكل_جاهز.سهم_مزدوج -> "leftRightArrow"
+    | شكل_جاهز.رأس_سهم -> "chevron"
+    | شكل_جاهز.قلب -> "heart"
+    | شكل_جاهز.سحابة -> "cloud"
+    | شكل_جاهز.فقاعة_كلام -> "wedgeRoundRectCallout"
+    | شكل_جاهز.حلقة -> "donut"
+    | شكل_جاهز.زائد -> "plus"
+    | شكل_جاهز.عملية -> "flowChartProcess"
+    | شكل_جاهز.قرار -> "flowChartDecision"
+    | شكل_جاهز.نهاية_مخطط -> "flowChartTerminator"
+    | شكل_جاهز.مستند_مخطط -> "flowChartDocument"
+    | شكل_جاهز.بيانات_مخطط -> "flowChartInputOutput"
+    | شكل_جاهز.باسمه(الاسم) -> انسخ_نص(&الاسم);
+}
+
+عام عرف شكل_جاهز_معروف(الاسم: &نصي): منطقي { أرجع مكان_الاسم(&أسماء_الأشكال، الاسم) >= 0; }
+
+// The kinds of connectors (S. Canny's pptx, enum/shapes, MSO_CONNECTOR_TYPE).
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد صنف_موصل { مستقيم، منكسر، منحن }
+
+عام عرف اسم_الموصل(الصنف: صنف_موصل): نص {
+    أرجع طابق الصنف مع | صنف_موصل.مستقيم -> "line" | صنف_موصل.منكسر -> "bentConnector3" | صنف_موصل.منحن -> "curvedConnector3";
+}
+
+// What a placeholder of a layout waits for (ECMA-376-1, ST_PlaceholderType).
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد عنصر_نائب {
+    عنوان، نص_الجسم، عنوان_مركزي، عنوان_فرعي، تاريخ، رقم_الشريحة، تذييل، رأس، محتوى، مخطط، جدول، قصاصة، رسم_تخطيطي، وسائط، صورة_الشريحة، صورة
+}
+
+ليكن أسماء_النائبات: متجه نص = [
+    "title"، "body"، "ctrTitle"، "subTitle"، "dt"، "sldNum"، "ftr"، "hdr"، "obj"، "chart"، "tbl"، "clipArt"، "dgm"، "media"، "sldImg"، "pic"
+];
+
+عرف أنواع_النائبات(): متجه عنصر_نائب {
+    أرجع [
+        عنصر_نائب.عنوان()، عنصر_نائب.نص_الجسم()، عنصر_نائب.عنوان_مركزي()، عنصر_نائب.عنوان_فرعي()، عنصر_نائب.تاريخ()، عنصر_نائب.رقم_الشريحة()،
+        عنصر_نائب.تذييل()، عنصر_نائب.رأس()، عنصر_نائب.محتوى()، عنصر_نائب.مخطط()، عنصر_نائب.جدول()، عنصر_نائب.قصاصة()،
+        عنصر_نائب.رسم_تخطيطي()، عنصر_نائب.وسائط()، عنصر_نائب.صورة_الشريحة()، عنصر_نائب.صورة()
+    ];
+}
+
+عام عرف اسم_النائب(الصنف: عنصر_نائب): نص {
+    ليكن الأنواع: متجه عنصر_نائب = أنواع_النائبات();
+    لكل ف في 0..الطول(الأنواع) { إذا (الأنواع[ف] == الصنف) { أرجع انسخ_نص(&أسماء_النائبات[ف]); }; }
+    أرجع "obj";
+}
+
+// A placeholder without a type is one for any content.
+عام عرف نائب_من(الاسم: &نصي): عنصر_نائب {
+    ليكن المكان: عدد = مكان_الاسم(&أسماء_النائبات، الاسم);
+    أرجع إذا (المكان < 0) { عنصر_نائب.محتوى() } وإلا { أنواع_النائبات()[المكان] };
+}
+
+// The name that PowerPoint gives a new placeholder of this type (S. Canny's pptx, shapes/shapetree, lines
+// 119-141).
+عام عرف اسم_نائب_جديد(الصنف: عنصر_نائب): نص {
+    أرجع طابق الصنف مع
+    | عنصر_نائب.عنوان -> "Title"
+    | عنصر_نائب.نص_الجسم -> "Text Placeholder"
+    | عنصر_نائب.عنوان_مركزي -> "Title"
+    | عنصر_نائب.عنوان_فرعي -> "Subtitle"
+    | عنصر_نائب.تاريخ -> "Date Placeholder"
+    | عنصر_نائب.رقم_الشريحة -> "Slide Number Placeholder"
+    | عنصر_نائب.تذييل -> "Footer Placeholder"
+    | عنصر_نائب.رأس -> "Header Placeholder"
+    | عنصر_نائب.محتوى -> "Content Placeholder"
+    | عنصر_نائب.مخطط -> "Chart Placeholder"
+    | عنصر_نائب.جدول -> "Table Placeholder"
+    | عنصر_نائب.قصاصة -> "ClipArt Placeholder"
+    | عنصر_نائب.رسم_تخطيطي -> "SmartArt Placeholder"
+    | عنصر_نائب.وسائط -> "Media Placeholder"
+    | عنصر_نائب.صورة_الشريحة -> "Slide Image Placeholder"
+    | عنصر_نائب.صورة -> "Picture Placeholder";
+}
+
+عام مرادف preset_shape = شكل_جاهز;
+عام مرادف preset_shape.rectangle = شكل_جاهز.مستطيل;
+عام مرادف preset_shape.rounded_rectangle = شكل_جاهز.مستطيل_مدور;
+عام مرادف preset_shape.ellipse = شكل_جاهز.دائرة;
+عام مرادف preset_shape.triangle = شكل_جاهز.مثلث;
+عام مرادف preset_shape.right_triangle = شكل_جاهز.مثلث_قائم;
+عام مرادف preset_shape.diamond = شكل_جاهز.معين;
+عام مرادف preset_shape.parallelogram = شكل_جاهز.متوازي_أضلاع;
+عام مرادف preset_shape.trapezoid = شكل_جاهز.شبه_منحرف;
+عام مرادف preset_shape.pentagon = شكل_جاهز.خماسي;
+عام مرادف preset_shape.hexagon = شكل_جاهز.سداسي;
+عام مرادف preset_shape.octagon = شكل_جاهز.ثماني;
+عام مرادف preset_shape.star = شكل_جاهز.نجمة;
+عام مرادف preset_shape.right_arrow = شكل_جاهز.سهم_يمين;
+عام مرادف preset_shape.left_arrow = شكل_جاهز.سهم_يسار;
+عام مرادف preset_shape.up_arrow = شكل_جاهز.سهم_أعلى;
+عام مرادف preset_shape.down_arrow = شكل_جاهز.سهم_أسفل;
+عام مرادف preset_shape.double_arrow = شكل_جاهز.سهم_مزدوج;
+عام مرادف preset_shape.chevron = شكل_جاهز.رأس_سهم;
+عام مرادف preset_shape.heart = شكل_جاهز.قلب;
+عام مرادف preset_shape.cloud = شكل_جاهز.سحابة;
+عام مرادف preset_shape.speech_bubble = شكل_جاهز.فقاعة_كلام;
+عام مرادف preset_shape.ring = شكل_جاهز.حلقة;
+عام مرادف preset_shape.cross = شكل_جاهز.زائد;
+عام مرادف preset_shape.flow_process = شكل_جاهز.عملية;
+عام مرادف preset_shape.flow_decision = شكل_جاهز.قرار;
+عام مرادف preset_shape.flow_end = شكل_جاهز.نهاية_مخطط;
+عام مرادف preset_shape.flow_document = شكل_جاهز.مستند_مخطط;
+عام مرادف preset_shape.flow_data = شكل_جاهز.بيانات_مخطط;
+عام مرادف preset_shape.named = شكل_جاهز.باسمه;
+عام مرادف connector_kind = صنف_موصل;
+عام مرادف connector_kind.straight = صنف_موصل.مستقيم;
+عام مرادف connector_kind.elbow = صنف_موصل.منكسر;
+عام مرادف connector_kind.curve = صنف_موصل.منحن;
+عام مرادف placeholder_kind = عنصر_نائب;
+عام مرادف placeholder_kind.title = عنصر_نائب.عنوان;
+عام مرادف placeholder_kind.body = عنصر_نائب.نص_الجسم;
+عام مرادف placeholder_kind.center_title = عنصر_نائب.عنوان_مركزي;
+عام مرادف placeholder_kind.subtitle = عنصر_نائب.عنوان_فرعي;
+عام مرادف placeholder_kind.date = عنصر_نائب.تاريخ;
+عام مرادف placeholder_kind.slide_number = عنصر_نائب.رقم_الشريحة;
+عام مرادف placeholder_kind.footer = عنصر_نائب.تذييل;
+عام مرادف placeholder_kind.header = عنصر_نائب.رأس;
+عام مرادف placeholder_kind.content = عنصر_نائب.محتوى;
+عام مرادف placeholder_kind.chart = عنصر_نائب.مخطط;
+عام مرادف placeholder_kind.table = عنصر_نائب.جدول;
+عام مرادف placeholder_kind.clip_art = عنصر_نائب.قصاصة;
+عام مرادف placeholder_kind.diagram = عنصر_نائب.رسم_تخطيطي;
+عام مرادف placeholder_kind.media = عنصر_نائب.وسائط;
+عام مرادف placeholder_kind.slide_image = عنصر_نائب.صورة_الشريحة;
+عام مرادف placeholder_kind.picture = عنصر_نائب.صورة;
