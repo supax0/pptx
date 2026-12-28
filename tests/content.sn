@@ -325,16 +325,19 @@ def chart_has_a_workbook_of_its_data(): unit {
 
 @@test
 def every_kind_of_chart_is_read_as_it_was_written(): unit {
-    let kinds: vector chart_kind = [
-        chart_kind.column(chart_grouping.stacked()), chart_kind.bar(chart_grouping.percent_stacked()), chart_kind.line(chart_grouping.clustered()),
-        chart_kind.area(chart_grouping.stacked()), chart_kind.pie(), chart_kind.doughnut()
+    // A pie has one series.
+    let charts: vector chart = [
+        sales(chart_kind.column(chart_grouping.stacked())), sales(chart_kind.bar(chart_grouping.percent_stacked())),
+        sales(chart_kind.line(chart_grouping.clustered())), sales(chart_kind.area(chart_grouping.stacked())),
+        new_chart(chart_kind.pie(), ["Foo", "Bar"], [new_series(&"North", &[1.0, 2.5])]), sales(chart_kind.doughnut())
     ];
     let made: mutable presentation = empty_slide();
-    for kind in &kinds {
-        match made.store_chart(&sales(clone(kind))) with
-        | ok(kept) -> { match made.chart_data(&kept) with | ok(data) -> { assert(*data.kind() == *kind); } | err(_) -> { assert(false); }; }
+    for chart in &charts {
+        match made.store_chart(chart) with
+        | ok(kept) -> { match made.chart_data(&kept) with | ok(data) -> { assert(*data.kind() == *chart.kind()); } | err(_) -> { assert(false); }; }
         | err(_) -> { assert(false); };
     }
+    match made.store_chart(&sales(chart_kind.pie())) with | ok(_) -> { assert(false); } | err(_) -> { };
     let points: chart = new_chart(chart_kind.scatter(), [], [new_point_series(&"P", [1.0, 2.0], &[3.0, 4.0])]);
     match made.store_chart(&points) with
     | ok(kept) -> {

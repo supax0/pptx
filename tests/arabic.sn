@@ -75,7 +75,7 @@ def paragraph_follows_the_direction_of_its_text(): unit {
     assert(contains(&xml, &"rtl=\"1\"") && contains(&xml, &"rtl=\"0\""));
     assert(contains(&xml, &"lang=\"ar-SA\"") && contains(&xml, &"lang=\"en-US\""));
     // The words stay in the order in which they are read.
-    assert(contains(&xml, &"تقرير SultanC السنوي"));
+    assert(made.slide(0).shape_text(shape) == "تقرير SultanC السنوي\nSultanC تقرير");
 }
 
 @@test
@@ -101,7 +101,7 @@ def lists_count_with_arabic_letters(): unit {
     match made.slide(0).placeholder_at(1) with
     | some(shape) -> {
         assert(is_done(made.slide_mut(0).set_shape_text(shape, &"أولا\nثانيا")));
-        for (numbering, name) in [(list_numbering.arabic_alphabet(), "arabicAlphaPeriod"), (list_numbering.arabic_abjad(), "arabicAbjadPeriod")] {
+        for (numbering, name) in [(list_numbering.arabic_alphabet(), "arabic1Minus"), (list_numbering.arabic_abjad(), "arabic2Minus")] {
             let look: mutable paragraph_style = new_paragraph_style();
             look.set_bullet(bullet.number(numbering, 1));
             assert(is_done(made.slide_mut(0).apply_paragraph_style(shape, &look)));
